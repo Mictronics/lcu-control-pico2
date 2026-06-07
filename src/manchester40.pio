@@ -1,0 +1,23 @@
+.program manchester40
+
+.wrap_target
+
+; ---- first 32 bits ----
+
+pull block
+set y, 31
+
+loop32:
+    out pins, 1
+    jmp y-- loop32
+
+; ---- remaining 8 bits ----
+
+pull block
+set y, 7
+
+loop8:
+    out pins, 1
+    jmp y-- loop8
+
+.wrap
