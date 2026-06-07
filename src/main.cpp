@@ -646,7 +646,10 @@ static uint16_t parseFrequency10k(String input)
   return constrain(value, 3000, 51200);
 }
 
-void ManchesterInit()
+/*
+ * Initialize the PIO module for manchester encoded serial streaming.
+ */
+static void manchesterInit()
 {
   pio_gpio_init(pio, DATA);
   pio_gpio_init(pio, CLOCK);
@@ -712,7 +715,10 @@ void ManchesterInit()
       true);
 }
 
-void SendManchester(uint8_t *data)
+/*
+ * Send serial manchester encoded stream via PIO module.
+ */
+static void sendManchester(uint8_t *data)
 {
   uint32_t word0 =
       ((uint32_t)data[0] << 24) |
@@ -994,9 +1000,9 @@ static void SetFrequency(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
     frequency10k = parseFrequency10k(String(para[0]));
     ManchesterEncodeFrequency(frequency10k, encodedManchesterData);
     noInterrupts();
-    SendManchester(encodedManchesterData);
+    sendManchester(encodedManchesterData);
     delayMicroseconds(5);
-    SendManchester(encodedManchesterData);
+    sendManchester(encodedManchesterData);
     interrupts();
   }
   opc = true;
@@ -1114,6 +1120,8 @@ void setup()
   watchdog_enable(5000, true);
 
   lcd.init();
+
+  manchesterInit();
 
   // Initialize filesystem and read LAN config from external flash
   if (!LittleFS.begin())
