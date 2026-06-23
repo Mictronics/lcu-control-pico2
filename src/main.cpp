@@ -66,8 +66,8 @@
 struct
 {
   uint16_t valid = 0;
-  IPAddress ip = {192, 168, 1, 248};
-  IPAddress gateway = {192, 168, 1, 1};
+  IPAddress ip = {192, 168, 178, 248};
+  IPAddress gateway = {192, 168, 178, 1};
   IPAddress subnet = {255, 255, 255, 0};
   uint16_t port = 5025;
 } lanConfig;
@@ -81,7 +81,7 @@ struct __attribute__((packed)) LanConfigStorage
   uint16_t port;
 };
 
-byte mac[] = {0xA8, 0x61, 0x0A, 0xAE, 0xA8, 0x06};
+byte mac[] = {0x02, 0xA7, 0x3C, 0x91, 0x5E, 0xD4};
 EthernetServer server = EthernetServer(lanConfig.port);
 
 /* LittleFS filename for LAN config */
@@ -277,11 +277,11 @@ static void SetDefaultLanConfig()
 {
   lanConfig.ip[0] = 192;
   lanConfig.ip[1] = 168;
-  lanConfig.ip[2] = 1;
+  lanConfig.ip[2] = 178;
   lanConfig.ip[3] = 248;
   lanConfig.gateway[0] = 192;
   lanConfig.gateway[1] = 168;
-  lanConfig.gateway[2] = 1;
+  lanConfig.gateway[2] = 178;
   lanConfig.gateway[3] = 1;
   lanConfig.subnet[0] = 255;
   lanConfig.subnet[1] = 255;
@@ -369,8 +369,8 @@ static void Init(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
   UNUSED(para);
   UNUSED(interface);
 
-  lcd.setCursor(9, 0);
-  lcd.send_string("Running");
+  lcd.setCursor(11, 0);
+  lcd.send_string("  Run");
 
   running = true;
   opc = true;
@@ -388,8 +388,8 @@ static void Abort(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
   running = false;
   opc = true;
 
-  lcd.setCursor(9, 0);
-  lcd.send_string("  Ready");
+  lcd.setCursor(11, 0);
+  lcd.send_string("Ready");
 }
 
 /*
@@ -532,7 +532,7 @@ static void GetFault(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
  */
 static void Ident(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
 {
-  interface.println("Mictronics,LCU-Control,0001,2.0");
+  interface.println("Mictronics,LCU-Control-Pico2,0001,2.0");
 }
 
 /*
@@ -1127,6 +1127,7 @@ void setup()
   if (!LittleFS.begin())
   {
     // failed to mount LittleFS, use defaults
+    LittleFS.format();
     SetDefaultLanConfig();
   }
   else
@@ -1138,6 +1139,7 @@ void setup()
   }
   // Initialize the ethernet device
   server = EthernetServer(lanConfig.port);
+  Ethernet.init(17);
   Ethernet.begin(mac, lanConfig.ip, lanConfig.gateway, lanConfig.subnet);
 
   ethernetHardwareOk = (Ethernet.hardwareStatus() != EthernetNoHardware);
@@ -1199,6 +1201,12 @@ void loop()
     lastEthernetStatus = newStatus;
     lcd.setCursor(0, 0);
     lcd.write_char(newStatus);
+  }
+
+  EthernetClient client = server.available();
+  if (client && client.connected())
+  {
+    instrument.ProcessInput(client, "\n");
   }
 
   watchdog_update();
