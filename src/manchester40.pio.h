@@ -13,7 +13,7 @@
 // ------------ //
 
 #define manchester40_wrap_target 0
-#define manchester40_wrap 7
+#define manchester40_wrap 6
 #define manchester40_pio_version 0
 
 static const uint16_t manchester40_program_instructions[] = {
@@ -22,17 +22,16 @@ static const uint16_t manchester40_program_instructions[] = {
     0xe05f, //  1: set    y, 31
     0x6001, //  2: out    pins, 1
     0x0082, //  3: jmp    y--, 2
-    0x80a0, //  4: pull   block
-    0xe047, //  5: set    y, 7
-    0x6001, //  6: out    pins, 1
-    0x0086, //  7: jmp    y--, 6
+    0xe048, //  4: set    y, 8
+    0x6001, //  5: out    pins, 1
+    0x0085, //  6: jmp    y--, 5
             //     .wrap
 };
 
 #if !PICO_NO_HARDWARE
 static const struct pio_program manchester40_program = {
     .instructions = manchester40_program_instructions,
-    .length = 8,
+    .length = 7,
     .origin = -1,
     .pio_version = manchester40_pio_version,
 #if PICO_PIO_VERSION > 0

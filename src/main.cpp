@@ -668,10 +668,6 @@ static void manchesterInit()
       DATA,
       1);
 
-  sm_config_set_sideset_pins(
-      &c,
-      CLOCK);
-
   pio_sm_set_consecutive_pindirs(
       pio,
       sm,
@@ -679,21 +675,14 @@ static void manchesterInit()
       1,
       true);
 
-  pio_sm_set_consecutive_pindirs(
-      pio,
-      sm,
-      CLOCK,
-      1,
-      true);
-
   /*
    * MSB first
-   * autopull disabled
+   * autopull enabled
    */
   sm_config_set_out_shift(
       &c,
       false,
-      false,
+      true,
       32);
 
   /*
@@ -701,7 +690,7 @@ static void manchesterInit()
    */
   sm_config_set_clkdiv(
       &c,
-      9.375f);
+      18.75f);
 
   pio_sm_init(
       pio,
@@ -728,6 +717,8 @@ static void sendManchester(uint8_t *data)
 
   uint32_t word1 =
       ((uint32_t)data[4] << 24);
+
+  word1 &= 0xFF000000;
 
   gpio_put(ENABLE, 0);
 
@@ -1096,7 +1087,6 @@ void setup()
   pinMode(RSEL2, INPUT);
   pinMode(FAULT, INPUT);
   pinMode(REMOTE, OUTPUT);
-  digitalWrite(DATA, LOW);
 
   instrument.RegisterCommand(F("*OPC?"), &OperationComplete);
   instrument.RegisterCommand(F("*FAULT?"), &GetFault);
