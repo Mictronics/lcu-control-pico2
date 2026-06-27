@@ -718,7 +718,7 @@ static void sendManchesterBurst(uint8_t *data)
   uint32_t word1 =
       ((uint32_t)data[4] << 24);
 
-  word1 &= 0xFF000000;
+  word1 &= 0xFF000000; // Drive DATA LOW after LSB for interframe delay
 
   gpio_put(ENABLE, 0);
 
