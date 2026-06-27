@@ -22,7 +22,7 @@ static const uint16_t manchester40_program_instructions[] = {
     0xe05f, //  1: set    y, 31
     0x6001, //  2: out    pins, 1
     0x0082, //  3: jmp    y--, 2
-    0xe048, //  4: set    y, 8
+    0xe050, //  4: set    y, 16
     0x6001, //  5: out    pins, 1
     0x0085, //  6: jmp    y--, 5
             //     .wrap

@@ -2,7 +2,7 @@
 
 .wrap_target
 
-; ---- first 32 bits ----
+; ---- First 32 bits ----
 ; Pull first byte from FIFO, stales if empty
 
 pull block
@@ -12,10 +12,11 @@ loop32:
     out pins, 1
     jmp y-- loop32
 
-; ---- remaining 8+1 bits ----
-; Output one more bit to drive DATA low after the LSB
+; ---- Remaining 7+9 bits ----
+; Output the remaining 7 data bits plus another 9 bits
+; to drive DATA low and delay for 5 us.
 
-set y, 8
+set y, 16
 
 loop8:
     out pins, 1

@@ -705,9 +705,9 @@ static void manchesterInit()
 }
 
 /*
- * Send serial manchester encoded stream via PIO module.
+ * Send two identical frames with a pause handled by the PIO FIFO.
  */
-static void sendManchester(uint8_t *data)
+static void sendManchesterBurst(uint8_t *data)
 {
   uint32_t word0 =
       ((uint32_t)data[0] << 24) |
@@ -722,9 +722,15 @@ static void sendManchester(uint8_t *data)
 
   gpio_put(ENABLE, 0);
 
+  // Push first frame.
   pio_sm_put_blocking(pio0, sm, word0);
   pio_sm_put_blocking(pio0, sm, word1);
 
+  // Push second (identical) frame.
+  pio_sm_put_blocking(pio0, sm, word0);
+  pio_sm_put_blocking(pio0, sm, word1);
+
+  // Wait until PIO state machine consumed FIFO.
   while (!pio_sm_is_tx_fifo_empty(pio0, sm))
     tight_loop_contents();
 }
@@ -991,9 +997,7 @@ static void SetFrequency(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
     frequency10k = parseFrequency10k(String(para[0]));
     ManchesterEncodeFrequency(frequency10k, encodedManchesterData);
     noInterrupts();
-    sendManchester(encodedManchesterData);
-    delayMicroseconds(5);
-    sendManchester(encodedManchesterData);
+    sendManchesterBurst(encodedManchesterData);
     interrupts();
   }
   opc = true;
