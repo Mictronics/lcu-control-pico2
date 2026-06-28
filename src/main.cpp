@@ -362,7 +362,7 @@ static void GetFault(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
  */
 static void Ident(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
 {
-  interface.println("Mictronics,LCU-Control-Pico2,0001,2.0");
+  interface.println("Mictronics,LCU-Control-Pico-RS485,0001,1.0");
 }
 
 /*
