@@ -1,10 +1,8 @@
 #include <Arduino.h>
-#include <Ethernet.h>
 #include <Vrekrer_scpi_parser.h>
 #include <Wire.h>
 #include <AsyncTimer.h>
 #include <Waveshare_LCD1602.h>
-#include <LittleFS.h>
 #include <pico/runtime_init.h>
 #include "hardware/pio.h"
 #include "hardware/clocks.h"
@@ -60,33 +58,6 @@
 
 #endif
 
-/*
- * Ethernet configuration
- */
-struct
-{
-  uint16_t valid = 0;
-  IPAddress ip = {192, 168, 178, 248};
-  IPAddress gateway = {192, 168, 178, 1};
-  IPAddress subnet = {255, 255, 255, 0};
-  uint16_t port = 5025;
-} lanConfig;
-
-struct __attribute__((packed)) LanConfigStorage
-{
-  uint16_t valid;
-  uint8_t ip[4];
-  uint8_t gateway[4];
-  uint8_t subnet[4];
-  uint16_t port;
-};
-
-byte mac[] = {0x02, 0xA7, 0x3C, 0x91, 0x5E, 0xD4};
-EthernetServer server = EthernetServer(lanConfig.port);
-
-/* LittleFS filename for LAN config */
-const char *LAN_CONFIG_FILE = "/lan_config.bin";
-
 // Create LCD display
 Waveshare_LCD1602 lcd(16, 2);
 // Create new device status timer
@@ -100,8 +71,6 @@ bool running = false;
 uint8_t antenna = 0;
 uint8_t radio = 0;
 uint16_t frequency10k = 0;
-char lastEthernetStatus = ' ';
-bool ethernetHardwareOk = false;
 uint8_t encodedManchesterData[5] = {0, 0, 0, 0, 0};
 static PIO pio = pio0;
 static uint sm = 0;
@@ -163,63 +132,6 @@ static void runtime_init_setup_sysclk(void)
 PICO_RUNTIME_INIT_FUNC_RUNTIME(runtime_init_setup_sysclk, PICO_RUNTIME_INIT_SYSCLK);
 
 /*
- * Deserialize LAN configuration to LittleFS on external flash.
- */
-static bool loadLanConfigFromFS()
-{
-  if (!LittleFS.exists(LAN_CONFIG_FILE))
-    return false;
-
-  LanConfigStorage s;
-  File f = LittleFS.open(LAN_CONFIG_FILE, "r");
-  if (!f)
-    return false;
-  size_t got = f.read((uint8_t *)&s, sizeof(s));
-  f.close();
-  if (got != sizeof(s))
-  {
-    return false;
-  }
-  if (s.valid != 0xDEAD)
-  {
-    return false;
-  }
-  lanConfig.valid = s.valid;
-  memcpy(&lanConfig.ip[0], s.ip, 4);
-  memcpy(&lanConfig.gateway[0], s.gateway, 4);
-  memcpy(&lanConfig.subnet[0], s.subnet, 4);
-  lanConfig.port = s.port;
-  return true;
-}
-
-/*
- * Serialize LAN configuration to LittleFS on external flash.
- */
-static bool saveLanConfigToFS()
-{
-  LanConfigStorage s;
-  s.valid = lanConfig.valid;
-  memcpy(s.ip, &lanConfig.ip[0], 4);
-  memcpy(s.gateway, &lanConfig.gateway[0], 4);
-  memcpy(s.subnet, &lanConfig.subnet[0], 4);
-  s.port = lanConfig.port;
-  File f = LittleFS.open(LAN_CONFIG_FILE, "w");
-  if (!f)
-    return false;
-  size_t written = f.write((const uint8_t *)&s, sizeof(s));
-  // ensure data is flushed to storage
-  f.flush();
-  f.close();
-  if (written != sizeof(s))
-  {
-    // remove incomplete file
-    LittleFS.remove(LAN_CONFIG_FILE);
-    return false;
-  }
-  return true;
-}
-
-/*
  * Read openUPS values via SMBus.
  */
 static uint16_t readSmBus(byte code)
@@ -268,88 +180,6 @@ static void GetBatteryStatus()
 
   lcd.setCursor(0, 1);
   lcd.send_string(line);
-}
-
-/*
- * Set default LAN configuration.
- */
-static void SetDefaultLanConfig()
-{
-  lanConfig.ip[0] = 192;
-  lanConfig.ip[1] = 168;
-  lanConfig.ip[2] = 178;
-  lanConfig.ip[3] = 248;
-  lanConfig.gateway[0] = 192;
-  lanConfig.gateway[1] = 168;
-  lanConfig.gateway[2] = 178;
-  lanConfig.gateway[3] = 1;
-  lanConfig.subnet[0] = 255;
-  lanConfig.subnet[1] = 255;
-  lanConfig.subnet[2] = 255;
-  lanConfig.subnet[3] = 0;
-  lanConfig.port = 5025;
-  lanConfig.valid = 0xDEAD;
-  saveLanConfigToFS();
-  Reboot();
-}
-
-/*
- * Get actual LAN configuration.
- */
-static void GetLanConfig(SCPI_C commands, SCPI_P parameters, Stream &interface)
-{
-  UNUSED(parameters);
-  UNUSED(commands);
-  char s[60];
-  snprintf(s, sizeof(s), "%u.%u.%u.%u,%u.%u.%u.%u,%u.%u.%u.%u,%u\n",
-           lanConfig.ip[0], lanConfig.ip[1], lanConfig.ip[2], lanConfig.ip[3],
-           lanConfig.gateway[0], lanConfig.gateway[1], lanConfig.gateway[2], lanConfig.gateway[3],
-           lanConfig.subnet[0], lanConfig.subnet[1], lanConfig.subnet[2], lanConfig.subnet[3],
-           lanConfig.port);
-  interface.print(s);
-}
-
-/*
- * Set new LAN configuration.
- */
-static void SetLanConfig(SCPI_C commands, SCPI_P parameters, Stream &interface)
-{
-  UNUSED(commands);
-  uint8_t len = parameters.Size();
-  if (len != 4)
-  {
-    instrument.last_error = SCPI_Parser::ErrorCode::InvalidParameter;
-    return;
-  }
-  // Do not change order! LIFO reading.
-  String str_port = String(parameters.Pop());
-  String str_subnet = String(parameters.Pop());
-  String str_gateway = String(parameters.Pop());
-  String str_ip = String(parameters.Pop());
-  if (!lanConfig.subnet.fromString(str_subnet))
-  {
-    instrument.last_error = SCPI_Parser::ErrorCode::InvalidParameter;
-    return;
-  }
-  if (!lanConfig.gateway.fromString(str_gateway))
-  {
-    instrument.last_error = SCPI_Parser::ErrorCode::InvalidParameter;
-    return;
-  }
-  if (!lanConfig.ip.fromString(str_ip))
-  {
-    instrument.last_error = SCPI_Parser::ErrorCode::InvalidParameter;
-    return;
-  }
-  lanConfig.port = str_port.toInt();
-  if (lanConfig.port == 0)
-  {
-    instrument.last_error = SCPI_Parser::ErrorCode::InvalidParameter;
-    return;
-  }
-  lanConfig.valid = 0xDEAD;
-  saveLanConfigToFS();
-  instrument.last_error = SCPI_Parser::ErrorCode::NoError;
 }
 
 /*
@@ -655,53 +485,26 @@ static void manchesterInit()
   pio_gpio_init(pio, CLOCK);
 
   uint offset =
-      pio_add_program(
-          pio,
-          &manchester40_program);
+      pio_add_program(pio, &manchester40_program);
 
   pio_sm_config c =
-      manchester40_program_get_default_config(
-          offset);
+      manchester40_program_get_default_config(offset);
 
-  sm_config_set_out_pins(
-      &c,
-      DATA,
-      1);
+  sm_config_set_out_pins(&c, DATA, 1);
 
-  pio_sm_set_consecutive_pindirs(
-      pio,
-      sm,
-      DATA,
-      1,
-      true);
+  pio_sm_set_consecutive_pindirs(pio, sm, DATA, 1, true);
 
   /*
    * MSB first
    * autopull enabled
    */
-  sm_config_set_out_shift(
-      &c,
-      false,
-      true,
-      32);
+  sm_config_set_out_shift(&c, false, true, 32);
 
-  /*
-   * Tune later.
-   */
-  sm_config_set_clkdiv(
-      &c,
-      18.75f);
+  sm_config_set_clkdiv(&c, 18.75f);
 
-  pio_sm_init(
-      pio,
-      sm,
-      offset,
-      &c);
+  pio_sm_init(pio, sm, offset, &c);
 
-  pio_sm_set_enabled(
-      pio,
-      sm,
-      true);
+  pio_sm_set_enabled(pio, sm, true);
 }
 
 /*
@@ -1108,38 +911,17 @@ void setup()
   instrument.RegisterCommand(F("SOURce:RADIO:SELect"), &SetRadio);
   instrument.RegisterCommand(F("SOURce:RADIO?"), &GetRadio);
   instrument.RegisterCommand(F("SYSTem:ERRor?"), &GetLastError);
-  instrument.RegisterCommand(F("SYSTem:LAN:CONFig?"), &GetLanConfig);
-  instrument.RegisterCommand(F("SYSTem:LAN:CONFig"), &SetLanConfig);
 
   watchdog_enable(5000, true);
 
+  Serial1.setTX(0); // GP0 UART0 TX
+  Serial1.setRX(1); // GP1 UART0 RX
+  Serial1.setFIFOSize(256);
+  Serial1.setTimeout(10);
+  Serial1.begin(115200);
+
   lcd.init();
-
   manchesterInit();
-
-  // Initialize filesystem and read LAN config from external flash
-  if (!LittleFS.begin())
-  {
-    // failed to mount LittleFS, use defaults
-    LittleFS.format();
-    SetDefaultLanConfig();
-  }
-  else
-  {
-    if (!loadLanConfigFromFS())
-    {
-      SetDefaultLanConfig();
-    }
-  }
-  // Initialize the ethernet device
-  server = EthernetServer(lanConfig.port);
-  Ethernet.init(17);
-  Ethernet.begin(mac, lanConfig.ip, lanConfig.gateway, lanConfig.subnet);
-
-  ethernetHardwareOk = (Ethernet.hardwareStatus() != EthernetNoHardware);
-  // Start listening for clients
-  server.begin();
-
   lcd.setCursor(9, 0);
   lcd.send_string("  Ready");
 
@@ -1176,31 +958,9 @@ void loop()
     }
   }
 
-  if (!ethernetHardwareOk)
+  while (Serial1.available())
   {
-    if (lastEthernetStatus != 'E')
-    {
-      lastEthernetStatus = 'E';
-      lcd.setCursor(0, 0);
-      lcd.write_char('E');
-    }
-    return;
-  }
-
-  auto link = Ethernet.linkStatus();
-  char newStatus = (link == Unknown || link == LinkOFF) ? '-' : 'L';
-
-  if (newStatus != lastEthernetStatus)
-  {
-    lastEthernetStatus = newStatus;
-    lcd.setCursor(0, 0);
-    lcd.write_char(newStatus);
-  }
-
-  EthernetClient client = server.available();
-  if (client && client.connected())
-  {
-    instrument.ProcessInput(client, "\n");
+    instrument.ProcessInput(Serial1, "\n");
   }
 
   watchdog_update();
