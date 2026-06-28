@@ -1,14 +1,14 @@
 # LCU Control Pico2
 
-SCPI-controlled Ethernet LCU controller based on WizNet W5500-EVB-Pico2 (RP2350) with Manchester-encoded serial frequency output, antenna switching, openUPS battery monitoring, and LCD status display.
+SCPI-controlled RS485 LCU controller based on Raspberry Pico (RP2040) with Manchester-encoded serial frequency output, antenna switching, openUPS battery monitoring, and LCD status display.
 
-Designed for remote operation over TCP/IP using standard SCPI commands compatible with tools like `netcat`, LabVIEW, Python VISA clients, or custom automation software. For example Rohde&Schwarz ELEKTRA.
+Designed for remote operation over serial RS485 interface using standard SCPI commands compatible with tools like `netcat`, LabVIEW, Python VISA clients, or custom automation software. For example Rohde&Schwarz ELEKTRA.
 
 ---
 
 ## Features
 
-- SCPI command parser over Ethernet (TCP port 5025)
+- SCPI command parser over serial RS485 (UART0)
 - Frequency control with flexible units:
   - Hz
   - kHz
@@ -19,11 +19,8 @@ Designed for remote operation over TCP/IP using standard SCPI commands compatibl
 - 7-type radio switching
 - LCD status display
 - openUPS battery monitoring via SMBus/I2C
-- Flash stored, non-volatile LAN configuration
 - Watchdog auto recovery
-- Ethernet link monitoring
-- Compatible with Linux `nc` / `netcat`
-- Lightweight embedded implementation for Raspberry Pico2 (RP2350)
+- Lightweight embedded implementation for Raspberry Pico (RP2040)
 
 ---
 
@@ -31,42 +28,36 @@ Designed for remote operation over TCP/IP using standard SCPI commands compatibl
 
 ### Main Components
 
-| Component                     | Purpose                                             |
-| ----------------------------- | --------------------------------------------------- |
-| WizNet W5500-EVB-Pico2        | Main controller with Ethernet TCP/IP SCPI interface |
-| Serial differential interface | Manchester encoded frequency output                 |
-| Waveshare LCD1602             | Status display                                      |
-| openUPS                       | Battery backup and monitoring                       |
-| External Logic Converter Unit | Frequency decoder / antenna tuner                   |
+| Component                     | Purpose                              |
+| ----------------------------- | ------------------------------------ |
+| Raspbery Pico                 | Main controller                      |
+| Serial differential interface | Manchester encoded frequency output  |
+| Waveshare LCD1602             | Status display                       |
+| Waveshare TTL-TO-RS485        | Serial RS485 converter and interface |
+| openUPS                       | Battery backup and monitoring        |
+| External Logic Converter Unit | Frequency decoder / antenna tuner    |
 
 ### References
 
-- [Raspberry Pico 2 Documentation](https://www.raspberrypi.com/documentation/microcontrollers/pico.html)
-- [WizNet W5500-EVB-Pico2](https://docs.wiznet.io/Product/Chip/Ethernet/W5500/w5500-evb-pico2)
+- [Raspberry Pico Documentation](https://www.raspberrypi.com/documentation/microcontrollers/pico.html)
+- [Waveshare LCD1602](https://www.waveshare.com/wiki/LCD1602_I2C_Module)
+- [Waveshare TTL-TO-RS485](<https://www.waveshare.com/wiki/TTL_TO_RS485_(C)>)
+- [Waveshare USB-TO-RS485](https://www.waveshare.com/wiki/USB_TO_RS485)
 
 ### System Clock
 
-The RP2350 system clock is configured to run at 75 MHz (minimum) to optimize power consumption while maintaining functionality.
+The RP2040 system clock is configured to run at 75 MHz (minimum) to optimize power consumption while maintaining functionality.
 
 ---
 
-## Ethernet Interface
+## Serial RS485 Interface
 
-Default network configuration:
+SCPI commands are sent via serial interface UART0 (GP0 & GP1 pins).
 
-| Parameter   | Default         |
-| ----------- | --------------- |
-| IP Address  | `192.168.1.248` |
-| Gateway     | `192.168.1.1`   |
-| Subnet Mask | `255.255.255.0` |
-| TCP Port    | `5025`          |
-
-SCPI commands are sent via raw TCP socket.
-
-Example using Linux:
+Example using Linux with USB to RS485 interface:
 
 ```bash
-echo "*IDN?" | nc -q 1 192.168.178.232 5025
+echo "*IDN?" > /dev/ttyUSB0
 ```
 
 ---
@@ -84,7 +75,7 @@ echo "*IDN?" | nc -q 1 192.168.178.232 5025
 Example:
 
 ```bash
-echo "*IDN?" | nc -q 1 192.168.178.232 5025
+echo "*IDN?" > /dev/ttyUSB0
 ```
 
 Response:
@@ -106,7 +97,7 @@ Mictronics,LCU-Control,0001,1.0
 Example:
 
 ```bash
-echo "*RST" | nc -q 1 192.168.178.232 5025
+echo "*RST" > /dev/ttyUSB0
 ```
 
 ---
@@ -171,7 +162,7 @@ INIT
 Example:
 
 ```bash
-echo "INIT" | nc -q 1 192.168.178.232 5025
+echo "INIT" > /dev/ttyUSB0
 ```
 
 ---
@@ -214,10 +205,6 @@ Valid tuning range:
 
 ---
 
-### Tuning time
-
-Tuning time from receiving and processing a frequency string via Ethernet until clocking out the entire 20-bit Manchester word: **To Be Defined**
-
 ### Disable Tuning Mode
 
 ```scpi
@@ -227,7 +214,7 @@ ABORt
 Example:
 
 ```bash
-echo "ABOR" | nc -q 1 192.168.178.232 5025
+echo "ABOR" > /dev/ttyUSB0
 ```
 
 ---
@@ -237,19 +224,19 @@ echo "ABOR" | nc -q 1 192.168.178.232 5025
 #### Set Frequency in Hz
 
 ```bash
-echo "SOUR:FREQ:CW 31458000" | nc -q 1 192.168.178.232 5025
+echo "SOUR:FREQ:CW 31458000" > /dev/ttyUSB0
 ```
 
 #### Set Frequency in MHz
 
 ```bash
-echo "SOUR:FREQ:CW 31.458 MHz" | nc -q 1 192.168.178.232 5025
+echo "SOUR:FREQ:CW 31.458 MHz" > /dev/ttyUSB0
 ```
 
 #### Fixed Frequency Mode
 
 ```bash
-echo "SOUR:FREQ:FIX 145.500 MHz" | nc -q 1 192.168.178.232 5025
+echo "SOUR:FREQ:FIX 145.500 MHz" > /dev/ttyUSB0
 ```
 
 ---
@@ -263,7 +250,7 @@ SOURce:FREQuency?
 Example:
 
 ```bash
-echo "SOUR:FREQ?" | nc -q 1 192.168.178.232 5025
+echo "SOUR:FREQ?" > /dev/ttyUSB0
 ```
 
 Response:
@@ -297,7 +284,7 @@ Supported antenna numbers:
 Example:
 
 ```bash
-echo "SOUR:ANT:SEL 2" | nc -q 1 192.168.178.232 5025
+echo "SOUR:ANT:SEL 2" > /dev/ttyUSB0
 ```
 
 ---
@@ -311,7 +298,7 @@ SOURce:ANTenna?
 Example:
 
 ```bash
-echo "SOUR:ANT?" | nc -q 1 192.168.178.232 5025
+echo "SOUR:ANT?" > /dev/ttyUSB0
 ```
 
 ---
@@ -340,7 +327,7 @@ Supported radios numbers:
 Example:
 
 ```bash
-echo "SOUR:RADIO:SEL 2" | nc -q 1 192.168.178.232 5025
+echo "SOUR:RADIO:SEL 2" > /dev/ttyUSB0
 ```
 
 ---
@@ -354,7 +341,7 @@ SOURce:RADIO?
 Example:
 
 ```bash
-echo "SOUR:RADIO?" | nc -q 1 192.168.178.232 5025
+echo "SOUR:RADIO?" > /dev/ttyUSB0
 ```
 
 ---
@@ -370,7 +357,7 @@ SYSTem:ERRor?
 Example:
 
 ```bash
-echo "SYST:ERR?" | nc -q 1 192.168.178.232 5025
+echo "SYST:ERR?" > /dev/ttyUSB0
 ```
 
 Responses:
@@ -387,63 +374,23 @@ Responses:
 
 ---
 
-## LAN Configuration
-
-### Query LAN Settings
-
-```scpi
-SYSTem:LAN:CONFig?
-```
-
-Example:
-
-```bash
-echo "SYST:LAN:CONF?" | nc -q 1 192.168.178.232 5025
-```
-
-Response format:
-
-```text
-IP,GATEWAY,SUBNET,PORT
-```
-
-Example:
-
-```text
-192.168.1.248,192.168.1.1,255.255.255.0,5025
-```
-
----
-
-### Set LAN Configuration
-
-```scpi
-SYST:LAN:CONF <IP>,<GATEWAY>,<SUBNET>,<PORT>
-```
-
-Example:
-
-```bash
-echo "SYST:LAN:CONF 192.168.1.50,192.168.1.1,255.255.255.0,5025" | nc -q 1 192.168.178.232 5025
-```
-
-Settings are stored in flash memory.
-
-Reboot required after changing configuration.
-
----
-
 ## LCD Status Display
 
 ### First Line
 
-Ethernet status:
+LCD display format:
 
-| Symbol | Meaning                 |
-| ------ | ----------------------- |
-| `L`    | Ethernet link active    |
-| `-`    | Link down               |
-| `E`    | Ethernet hardware error |
+```text
+Ax  Rx  Status
+```
+
+| Field   | Meaning                  |
+| ------- | ------------------------ |
+| `Ax`    | Selected antenna type    |
+| `Rx`    | Selected radio type      |
+| `Status`| Status indicator         |
+
+The status field shows either _Ready_ or _Run_ depending on device status. See _INIT_ and _ABORT_ SCPI commands.
 
 ### Second Line: Battery Monitoring
 
@@ -474,12 +421,11 @@ Example:
 
 ## Watchdog Protection
 
-The firmware enables a 5 second RP2350 watchdog timer.
+The firmware enables a 5 second RP2040 watchdog timer.
 
 If the firmware hangs:
 
 - MCU automatically resets
-- Ethernet service recovers
 - SCPI service restarts
 
 ---
@@ -491,8 +437,6 @@ If the firmware hangs:
 - Vrekrer SCPI Parser library
 - AsyncTimer library for asynchronous event handling
 - Waveshare LCD1602 driver library
-- Ethernet library for network communication
-- LittleFS for flash filesystem support
 
 ---
 
