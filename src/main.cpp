@@ -7,6 +7,7 @@
 #include "hardware/pio.h"
 #include "hardware/clocks.h"
 #include "manchester40.pio.h"
+#include "shift16.pio.h"
 
 #define UNUSED(x) (void)(x)
 #ifndef _BV
@@ -72,8 +73,10 @@ uint8_t antenna = 0;
 uint8_t radio = 0;
 uint16_t frequency10k = 0;
 uint8_t encodedManchesterData[5] = {0, 0, 0, 0, 0};
-static PIO pio = pio0;
-static uint sm = 0;
+static PIO pioManchester = pio0;
+static PIO pioShift16 = pio1;
+static uint smManchester = 0;
+static uint smShift16 = 0;
 
 static inline void pinLow(uint pin)
 {
@@ -476,23 +479,79 @@ static uint16_t parseFrequency10k(String input)
   return constrain(value, 3000, 51200);
 }
 
+void __isr pio1_irq0_handler(void)
+{
+  pio_interrupt_clear(pio1, 0);
+  busy_wait_us_32(2);
+  gpio_put(STROBE, 0);
+  busy_wait_us_32(1); // 1 us or 2 us
+  gpio_put(STROBE, 1);
+}
+
+/*
+ * Initialize the PIO module for 16 bit serial streaming.
+ */
+static void shift16Init()
+{
+  uint offset = pio_add_program(pioShift16, &shift16_program);
+  pio_sm_config c = shift16_program_get_default_config(offset);
+
+  // DATA
+  sm_config_set_out_pins(&c, DATA, 1);
+
+  // CLOCK
+  sm_config_set_sideset_pins(&c, CLOCK);
+
+  float div = clock_get_hz(clk_sys) / 16000000.0f;
+  sm_config_set_clkdiv(&c, div);
+
+  // OUT Shift
+  sm_config_set_out_shift(&c,
+                          true, // LSB first
+                          true,
+                          16);
+
+  pio_gpio_init(pioShift16, DATA);
+  pio_gpio_init(pioShift16, CLOCK);
+
+  pio_sm_set_consecutive_pindirs(pioShift16, smShift16, DATA, 1, true);
+  pio_sm_set_consecutive_pindirs(pioShift16, smShift16, CLOCK, 1, true);
+
+  gpio_init(STROBE);
+  gpio_set_dir(STROBE, GPIO_OUT);
+  gpio_put(STROBE, 1);
+}
+
+/*
+ * Send 16 Bit via PIO module.
+ */
+static void send16(uint16_t freq)
+{
+  pio_sm_put_blocking(pioShift16, 0, freq);
+}
+
+static uint16_t bcdEncodeFrequency(uint16_t frequency)
+{
+  return 0x5555;
+}
+
 /*
  * Initialize the PIO module for manchester encoded serial streaming.
  */
 static void manchesterInit()
 {
-  pio_gpio_init(pio, DATA);
-  pio_gpio_init(pio, CLOCK);
+  pio_gpio_init(pioManchester, DATA);
+  pio_gpio_init(pioManchester, CLOCK);
 
   uint offset =
-      pio_add_program(pio, &manchester40_program);
+      pio_add_program(pioManchester, &manchester40_program);
 
   pio_sm_config c =
       manchester40_program_get_default_config(offset);
 
   sm_config_set_out_pins(&c, DATA, 1);
 
-  pio_sm_set_consecutive_pindirs(pio, sm, DATA, 1, true);
+  pio_sm_set_consecutive_pindirs(pioManchester, smManchester, DATA, 1, true);
 
   /*
    * MSB first
@@ -500,11 +559,12 @@ static void manchesterInit()
    */
   sm_config_set_out_shift(&c, false, true, 32);
 
-  sm_config_set_clkdiv(&c, 18.75f);
+  float div = clock_get_hz(clk_sys) / 4000000.0f;
+  sm_config_set_clkdiv(&c, div);
 
-  pio_sm_init(pio, sm, offset, &c);
+  pio_sm_init(pioManchester, smManchester, offset, &c);
 
-  pio_sm_set_enabled(pio, sm, true);
+  pio_sm_set_enabled(pioManchester, smManchester, true);
 }
 
 /*
@@ -526,15 +586,15 @@ static void sendManchesterBurst(uint8_t *data)
   gpio_put(ENABLE, 0);
 
   // Push first frame.
-  pio_sm_put_blocking(pio0, sm, word0);
-  pio_sm_put_blocking(pio0, sm, word1);
+  pio_sm_put_blocking(pio0, smManchester, word0);
+  pio_sm_put_blocking(pio0, smManchester, word1);
 
   // Push second (identical) frame.
-  pio_sm_put_blocking(pio0, sm, word0);
-  pio_sm_put_blocking(pio0, sm, word1);
+  pio_sm_put_blocking(pio0, smManchester, word0);
+  pio_sm_put_blocking(pio0, smManchester, word1);
 
   // Wait until PIO state machine consumed FIFO.
-  while (!pio_sm_is_tx_fifo_empty(pio0, sm))
+  while (!pio_sm_is_tx_fifo_empty(pio0, smManchester))
     tight_loop_contents();
 }
 

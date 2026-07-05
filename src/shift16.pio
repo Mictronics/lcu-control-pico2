@@ -1,0 +1,16 @@
+.program shift16
+
+.wrap_target
+
+    pull
+    set x, 15
+
+loop:
+    out pins, 1      [3]     ; DATA set
+    set pins, 2      [3]     ; CLOCK high
+    set pins, 0      [3]     ; CLOCK low
+    jmp x-- loop
+    ; Strobe
+    irq 0
+
+.wrap
