@@ -1,16 +1,25 @@
+;
+; ARC 231 antenna tune interface (CE 1207 Appendix 3):
+;   - CLOCK idles high, 1.0 MHz nominal while a 16 bit word is shifted out LSB first.
+;   - DATA must be valid >=300ns before the CLOCK rising edge.
+;   - STROBE idles high, pulses low ~1.9us after the last CLOCK edge for ~1.25us.
+; PIO clock is 16 MHz (see shift16Init), so 1 cycle = 62.5ns.
+;
 .program shift16
+.side_set 1
 
 .wrap_target
-
-    pull
-    set x, 15
+    pull                    side 1  ; wait for next word; STROBE/CLOCK idle high
+    set x, 15                side 1
 
 loop:
-    out pins, 1      [3]     ; DATA set
-    set pins, 2      [3]     ; CLOCK high
-    set pins, 0      [3]     ; CLOCK low
-    jmp x-- loop
-    ; Strobe
-    irq 0
+    out pins, 1     [4]      side 1  ; DATA set, 5 cycles (312.5ns) setup before rising edge
+    set pins, 1     [6]      side 1  ; CLOCK high (rising edge)
+    set pins, 0     [2]      side 1  ; CLOCK low
+    jmp x-- loop              side 1
 
-.wrap
+    set pins, 1     [15]     side 1  ; CLOCK back to idle high; begin pre-strobe delay
+    nop              [14]     side 1  ; ...31 cycles total = 1.9375us before strobe
+    nop              [15]     side 0  ; STROBE low (active)
+    nop              [3]      side 0  ; ...20 cycles total = 1.25us active pulse
+.wrap                                ; wrap to `pull side 1`, STROBE/CLOCK return idle high

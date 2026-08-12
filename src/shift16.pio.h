@@ -13,25 +13,28 @@
 // ------- //
 
 #define shift16_wrap_target 0
-#define shift16_wrap 6
+#define shift16_wrap 9
 #define shift16_pio_version 0
 
 static const uint16_t shift16_program_instructions[] = {
             //     .wrap_target
-    0x80a0, //  0: pull   block
-    0xe02f, //  1: set    x, 15
-    0x6301, //  2: out    pins, 1                [3]
-    0xe302, //  3: set    pins, 2                [3]
-    0xe300, //  4: set    pins, 0                [3]
-    0x0042, //  5: jmp    x--, 2
-    0xc000, //  6: irq    nowait 0
+    0x90a0, //  0: pull   block           side 1
+    0xf02f, //  1: set    x, 15           side 1
+    0x7401, //  2: out    pins, 1         side 1 [4]
+    0xf601, //  3: set    pins, 1         side 1 [6]
+    0xf200, //  4: set    pins, 0         side 1 [2]
+    0x1042, //  5: jmp    x--, 2          side 1
+    0xff01, //  6: set    pins, 1         side 1 [15]
+    0xbe42, //  7: nop                    side 1 [14]
+    0xaf42, //  8: nop                    side 0 [15]
+    0xa342, //  9: nop                    side 0 [3]
             //     .wrap
 };
 
 #if !PICO_NO_HARDWARE
 static const struct pio_program shift16_program = {
     .instructions = shift16_program_instructions,
-    .length = 7,
+    .length = 10,
     .origin = -1,
     .pio_version = shift16_pio_version,
 #if PICO_PIO_VERSION > 0
@@ -42,6 +45,7 @@ static const struct pio_program shift16_program = {
 static inline pio_sm_config shift16_program_get_default_config(uint offset) {
     pio_sm_config c = pio_get_default_sm_config();
     sm_config_set_wrap(&c, offset + shift16_wrap_target, offset + shift16_wrap);
+    sm_config_set_sideset(&c, 1, false, false);
     return c;
 }
 #endif

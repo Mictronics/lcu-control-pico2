@@ -5,6 +5,7 @@
 #include <Waveshare_LCD1602.h>
 #include <pico/runtime_init.h>
 #include "hardware/pio.h"
+#include "hardware/irq.h"
 #include "hardware/clocks.h"
 #include "manchester40.pio.h"
 #include "shift16.pio.h"
@@ -481,29 +482,28 @@ static uint16_t parseFrequency10k(String input)
   return constrain(value, 3000, 51200);
 }
 
-void __isr pio1_irq0_handler(void)
-{
-  pio_interrupt_clear(pio1, 0);
-  busy_wait_us_32(2);
-  gpio_put(STROBE, 0);
-  busy_wait_us_32(1); // 1 us or 2 us
-  gpio_put(STROBE, 1);
-}
-
 /*
  * Initialize the PIO module for 16 bit serial streaming.
+ * CLOCK and STROBE (both idle high) are driven by the PIO program itself
+ * (shift16.pio) via its "set"/side-set pins, so timing for the ~1.9us/1.25us
+ * strobe pulse is cycle-exact and independent of ARM-core interrupt jitter.
  */
 static void shift16Init()
 {
+  // Idle-high before handing pins to the PIO, so there is no glitch on enable.
+  gpio_put(CLOCK, 1);
+  gpio_put(STROBE, 1);
+
   uint offset = pio_add_program(pioShift16, &shift16_program);
   pio_sm_config c = shift16_program_get_default_config(offset);
 
   // DATA
   sm_config_set_out_pins(&c, DATA, 1);
+  sm_config_set_set_pins(&c, CLOCK, 1);
+  sm_config_set_sideset_pins(&c, STROBE);
 
-  // CLOCK
-  sm_config_set_sideset_pins(&c, CLOCK);
-
+  // PIO clock: 16 MHz, so shift16.pio's cycle-counted delays hit the spec's
+  // 1.0 MHz bit clock and 1.9us/1.25us strobe timing.
   float div = clock_get_hz(clk_sys) / 16000000.0f;
   sm_config_set_clkdiv(&c, div);
 
@@ -515,26 +515,98 @@ static void shift16Init()
 
   pio_gpio_init(pioShift16, DATA);
   pio_gpio_init(pioShift16, CLOCK);
+  pio_gpio_init(pioShift16, STROBE);
 
   pio_sm_set_consecutive_pindirs(pioShift16, smShift16, DATA, 1, true);
   pio_sm_set_consecutive_pindirs(pioShift16, smShift16, CLOCK, 1, true);
+  pio_sm_set_consecutive_pindirs(pioShift16, smShift16, STROBE, 1, true);
 
-  gpio_init(STROBE);
-  gpio_set_dir(STROBE, GPIO_OUT);
-  gpio_put(STROBE, 1);
+  pio_sm_init(pioShift16, smShift16, offset, &c);
+  pio_sm_set_enabled(pioShift16, smShift16, true);
 }
 
 /*
- * Send 16 Bit via PIO module.
+ * Send 16 bit word via PIO module, driving the RS485 transceiver enable
+ * around the transmission the same way sendManchesterBurst() does.
  */
 static void send16(uint16_t freq)
 {
-  pio_sm_put_blocking(pioShift16, 0, freq);
+  gpio_put(ENABLE, 0);
+  pio_sm_put_blocking(pioShift16, smShift16, freq);
+  while (!pio_sm_is_tx_fifo_empty(pioShift16, smShift16))
+    tight_loop_contents();
 }
 
+/**
+ * Encode frequency in bit weighted BCD.
+ * Bit  BCD Frequency
+ * 0    100 MHz
+ * 1    200 MHz
+ * 2    10 MHz
+ * 3    20 MHz
+ * 4    40 MHz
+ * 5    80 MHz
+ * 6    1 MHz
+ * 7    2 MHz
+ * 8    4 MHz
+ * 9    8 MHz
+ * 10   0.1 MHz
+ * 11   0.2 MHz
+ * 12   0.4 MHz
+ * 13   0.8 MHz
+ * 14   0.05 MHz
+ * 15   0.025 MHz
+ */
 static uint16_t bcdEncodeFrequency(uint16_t frequency)
 {
-  return 0x5555;
+  // Convert frequency from 10 kHz units into 5 kHz units so the 25 kHz and 50 kHz bit weights
+  // can be represented exactly.
+  uint32_t target = (uint32_t)frequency * 2;
+  static const uint32_t weights[16] = {
+      20000, // bit 0: 100 MHz
+      40000, // bit 1: 200 MHz
+      2000,  // bit 2: 10 MHz
+      4000,  // bit 3: 20 MHz
+      8000,  // bit 4: 40 MHz
+      16000, // bit 5: 80 MHz
+      200,   // bit 6: 1 MHz
+      400,   // bit 7: 2 MHz
+      800,   // bit 8: 4 MHz
+      1600,  // bit 9: 8 MHz
+      20,    // bit 10: 0.1 MHz
+      40,    // bit 11: 0.2 MHz
+      80,    // bit 12: 0.4 MHz
+      160,   // bit 13: 0.8 MHz
+      10,    // bit 14: 0.05 MHz
+      5      // bit 15: 0.025 MHz
+  };
+
+  // Maximum representable BCD frequency code is all bits high (466.575 MHz).
+  const uint32_t maxBcdValue = 93315; // 466.575 MHz in 5 kHz units.
+  if (target > maxBcdValue)
+  {
+    target = maxBcdValue;
+  }
+
+  // Greedy bit selection must visit weights largest-first (not bit-index order):
+  // e.g. encoding the tens digit 90 MHz needs bits 80+10, but visiting 10,20,40,80
+  // in that order spends 10+20+40=70 before reaching the 80 MHz bit, which no
+  // longer fits the 20 MHz remainder, permanently losing that weight.
+  static const uint8_t byDescendingWeight[16] = {
+      1, 0, 5, 4, 3, 2, 9, 8, 7, 6, 13, 12, 11, 10, 14, 15};
+
+  uint16_t code = 0;
+  for (unsigned k = 0; k < 16; ++k)
+  {
+    uint8_t bit = byDescendingWeight[k];
+    if (target >= weights[bit])
+    {
+      target -= weights[bit];
+      code |= (uint16_t)(1u << bit);
+    }
+  }
+
+  return code;
 }
 
 /*
@@ -863,6 +935,7 @@ static void SetFrequency(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
     ManchesterEncodeFrequency(frequency10k, encodedManchesterData);
     noInterrupts();
     sendManchesterBurst(encodedManchesterData);
+    // send16(frequency10k);
     interrupts();
   }
   opc = true;
@@ -983,6 +1056,7 @@ void setup()
   Serial1.begin(115200);
 
   lcd.init();
+  // shift16Init();
   manchesterInit();
   lcd.setCursor(9, 0);
   lcd.send_string("  Ready");
@@ -1001,6 +1075,9 @@ void setup()
       GetBatteryStatus();
     } },
                                                    60000);
+
+  // uint16_t test = bcdEncodeFrequency(30800);
+  // send16(test);
 }
 
 void loop()
