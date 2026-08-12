@@ -48,6 +48,13 @@
 #define CR 13
 #define LF 10
 
+/*
+ * WARNING: RSEL0-2/ANTSEL0-1 wire directly to the LCU's CE 1207 select lines, which idle
+ * pulled high to +5V by the LCU (CE 1207 SS3.1.6/3.1.7) with no series resistor, divider, or
+ * level shifter in between. That exceeds the RP2040's ~3.8V (IOVDD+0.5V) absolute max input
+ * rating whenever an LCU is connected — a hardware-level fix (not firmware) is needed before
+ * this is safe.
+ */
 /* LCU Control board v4 */
 #if 0
 
@@ -107,7 +114,8 @@ static inline void pinLow(uint pin)
 
 static inline void pinTristate(uint pin)
 {
-  pinMode(pin, INPUT);
+  // Internal pull-up so the line reads a defined high with no LCU attached (its own 5V pull-up gone), not a float.
+  pinMode(pin, INPUT_PULLUP);
 }
 
 /*
@@ -1047,11 +1055,11 @@ void setup()
   digitalWrite(RSEL1, LOW);
   digitalWrite(RSEL2, LOW);
 
-  pinMode(ANTSEL0, INPUT);
-  pinMode(ANTSEL1, INPUT);
-  pinMode(RSEL0, INPUT);
-  pinMode(RSEL1, INPUT);
-  pinMode(RSEL2, INPUT);
+  pinMode(ANTSEL0, INPUT_PULLUP);
+  pinMode(ANTSEL1, INPUT_PULLUP);
+  pinMode(RSEL0, INPUT_PULLUP);
+  pinMode(RSEL1, INPUT_PULLUP);
+  pinMode(RSEL2, INPUT_PULLUP);
   pinMode(FAULT, INPUT);
   pinMode(REMOTE, OUTPUT);
 
