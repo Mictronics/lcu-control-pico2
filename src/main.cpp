@@ -10,6 +10,9 @@
 #include "manchester40.pio.h"
 #include "shift16.pio.h"
 
+// Frequency encoding path to the logic converter unit: 1 = Manchester / ARC210 / MR6000 (pio0), 0 = 16-bit shift-out / ARC 231 (pio1).
+#define FREQ_ENCODING_MANCHESTER 1
+
 #define UNUSED(x) (void)(x)
 #ifndef _BV
 #define _BV(bit) (1UL << (bit))
@@ -932,11 +935,16 @@ static void SetFrequency(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
   if (para.Size() > 0)
   {
     frequency10k = parseFrequency10k(String(para[0]));
+#if FREQ_ENCODING_MANCHESTER
     ManchesterEncodeFrequency(frequency10k, encodedManchesterData);
     noInterrupts();
     sendManchesterBurst(encodedManchesterData);
-    // send16(frequency10k);
     interrupts();
+#else
+    noInterrupts();
+    send16(frequency10k);
+    interrupts();
+#endif
   }
   opc = true;
 }
@@ -1056,8 +1064,11 @@ void setup()
   Serial1.begin(115200);
 
   lcd.init();
-  // shift16Init();
+#if FREQ_ENCODING_MANCHESTER
   manchesterInit();
+#else
+  shift16Init();
+#endif
   lcd.setCursor(9, 0);
   lcd.send_string("  Ready");
 
@@ -1075,9 +1086,6 @@ void setup()
       GetBatteryStatus();
     } },
                                                    60000);
-
-  // uint16_t test = bcdEncodeFrequency(30800);
-  // send16(test);
 }
 
 void loop()
