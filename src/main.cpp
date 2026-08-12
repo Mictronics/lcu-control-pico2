@@ -147,13 +147,15 @@ static uint16_t readSmBus(byte code)
   {
     return 0;
   }
-  if (Wire.requestFrom(OPENUPS2_Address, 2) != 2)
+  // openUPS2 has PEC (CRC-8) enabled: a word read is 3 bytes (low, high, PEC),
+  // not 2. Reading only 2 leaves the PEC byte unread, which desyncs the
+  // device's response for the *next* command and corrupts it.
+  if (Wire.requestFrom(OPENUPS2_Address, 3) != 3)
   {
     return 0;
   }
-  uint8_t vals[2];
-  Wire.readBytes(vals, 2);
-  Wire.endTransmission();
+  uint8_t vals[3]; // vals[2] is the PEC byte, unused.
+  Wire.readBytes(vals, 3);
   uint16_t value = makeWord(vals[1], vals[0]);
   return value;
 }
