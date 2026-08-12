@@ -18,8 +18,8 @@
 #define _BV(bit) (1UL << (bit))
 #endif
 
-/* Reduce RP2350 system clock to minimum (75 MHz).*/
-#define RP2350_SLOW_CLOCK_MHZ 75
+/* Reduce RP2040 system clock to 75 MHz.*/
+#define RP2040_SLOW_CLOCK_MHZ 75
 
 #define OPENUPS2_Address 0x38
 #define SMBUS_RSOC 0x0D
@@ -48,7 +48,7 @@
 
 #else
 
-/* Arduino Uno to Wiznet Adapter */
+/* Arduino Uno to Pico Adapter */
 #define RSEL0 26u
 #define RSEL1 27u
 #define RSEL2 28u
@@ -118,8 +118,8 @@ static void Reboot(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
 #define PICO_RUNTIME_INIT_SYSCLK "00601"
 static void runtime_init_setup_sysclk(void)
 {
-  /* Set the system frequency to RP2350_SLOW_CLOCK_MHZ */
-  set_sys_clock_khz(RP2350_SLOW_CLOCK_MHZ * KHZ, false);
+  /* Set the system frequency to RP2040_SLOW_CLOCK_MHZ */
+  set_sys_clock_khz(RP2040_SLOW_CLOCK_MHZ * KHZ, false);
   /* The previous line automatically detached clk_peri from clk_sys, and
      attached it to pll_usb. We need to attach clk_peri back to system PLL to keep SPI
      working at this low speed.
@@ -128,13 +128,13 @@ static void runtime_init_setup_sysclk(void)
   clock_configure(clk_peri,
                   0,                                                // No glitchless mux
                   CLOCKS_CLK_PERI_CTRL_AUXSRC_VALUE_CLKSRC_PLL_SYS, // System PLL on AUX mux
-                  RP2350_SLOW_CLOCK_MHZ * MHZ,                      // Input frequency
-                  RP2350_SLOW_CLOCK_MHZ * MHZ                       // Output (must be same as no divider)
+                  RP2040_SLOW_CLOCK_MHZ * MHZ,                      // Input frequency
+                  RP2040_SLOW_CLOCK_MHZ * MHZ                       // Output (must be same as no divider)
   );
   /* Run also ADC on lower clk_sys. */
   clock_configure_int_divider(clk_adc,
                               0, // No GLMUX
-                              CLOCKS_CLK_ADC_CTRL_AUXSRC_VALUE_CLKSRC_PLL_SYS, RP2350_SLOW_CLOCK_MHZ * MHZ, 3);
+                              CLOCKS_CLK_ADC_CTRL_AUXSRC_VALUE_CLKSRC_PLL_SYS, RP2040_SLOW_CLOCK_MHZ * MHZ, 3);
 }
 PICO_RUNTIME_INIT_FUNC_RUNTIME(runtime_init_setup_sysclk, PICO_RUNTIME_INIT_SYSCLK);
 
