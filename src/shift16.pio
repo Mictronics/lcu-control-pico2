@@ -5,21 +5,26 @@
 ;   - STROBE idles high, pulses low ~1.9us after the last CLOCK edge for ~1.25us.
 ; PIO clock is 16 MHz (see shift16Init), so 1 cycle = 62.5ns.
 ;
+; CLOCK/STROBE (and DATA, inverted separately in send16()) pass through an
+; inverting 74HC540 buffer (IC2a) before reaching the LCU, so every level here
+; is the logical opposite of the spec waveform above: what the LCU sees as
+; idle-high/rising-edge/active-low comes out of this program as idle-low/
+; falling-edge/active-high.
 .program shift16
 .side_set 1
 
 .wrap_target
-    pull                    side 1  ; wait for next word; STROBE/CLOCK idle high
-    set x, 15                side 1
+    pull                    side 0  ; wait for next word; STROBE/CLOCK idle low pre-inverter
+    set x, 15                side 0
 
 loop:
-    out pins, 1     [4]      side 1  ; DATA set, 5 cycles (312.5ns) setup before rising edge
-    set pins, 1     [6]      side 1  ; CLOCK high (rising edge)
-    set pins, 0     [2]      side 1  ; CLOCK low
-    jmp x-- loop              side 1
+    out pins, 1     [4]      side 0  ; DATA set, 5 cycles (312.5ns) setup before falling edge
+    set pins, 0     [6]      side 0  ; CLOCK low (inverts to the LCU's rising edge)
+    set pins, 1     [2]      side 0  ; CLOCK high
+    jmp x-- loop              side 0
 
-    set pins, 1     [15]     side 1  ; CLOCK back to idle high; begin pre-strobe delay
-    nop              [14]     side 1  ; ...31 cycles total = 1.9375us before strobe
-    nop              [15]     side 0  ; STROBE low (active)
-    nop              [3]      side 0  ; ...20 cycles total = 1.25us active pulse
-.wrap                                ; wrap to `pull side 1`, STROBE/CLOCK return idle high
+    set pins, 0     [15]     side 0  ; CLOCK back to idle low; begin pre-strobe delay
+    nop              [14]     side 0  ; ...31 cycles total = 1.9375us before strobe
+    nop              [15]     side 1  ; STROBE high (inverts to the LCU's active-low pulse)
+    nop              [3]      side 1  ; ...20 cycles total = 1.25us active pulse
+.wrap                                ; wrap to `pull side 0`, STROBE/CLOCK return idle low

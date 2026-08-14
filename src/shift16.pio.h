@@ -18,16 +18,16 @@
 
 static const uint16_t shift16_program_instructions[] = {
             //     .wrap_target
-    0x90a0, //  0: pull   block           side 1
-    0xf02f, //  1: set    x, 15           side 1
-    0x7401, //  2: out    pins, 1         side 1 [4]
-    0xf601, //  3: set    pins, 1         side 1 [6]
-    0xf200, //  4: set    pins, 0         side 1 [2]
-    0x1042, //  5: jmp    x--, 2          side 1
-    0xff01, //  6: set    pins, 1         side 1 [15]
-    0xbe42, //  7: nop                    side 1 [14]
-    0xaf42, //  8: nop                    side 0 [15]
-    0xa342, //  9: nop                    side 0 [3]
+    0x80a0, //  0: pull   block           side 0
+    0xe02f, //  1: set    x, 15           side 0
+    0x6401, //  2: out    pins, 1         side 0 [4]
+    0xe600, //  3: set    pins, 0         side 0 [6]
+    0xe201, //  4: set    pins, 1         side 0 [2]
+    0x0042, //  5: jmp    x--, 2          side 0
+    0xef00, //  6: set    pins, 0         side 0 [15]
+    0xae42, //  7: nop                    side 0 [14]
+    0xbf42, //  8: nop                    side 1 [15]
+    0xb342, //  9: nop                    side 1 [3]
             //     .wrap
 };
 

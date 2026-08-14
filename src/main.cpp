@@ -55,37 +55,18 @@
  * rating whenever an LCU is connected — a hardware-level fix (not firmware) is needed before
  * this is safe.
  */
-/* LCU Control board v4 */
-#if 0
-
-#define RSEL0 15u
-#define RSEL1 14u
-#define RSEL2 13u
-#define ANTSEL0 7u
-#define ANTSEL1 6u
-#define STROBE 9u
-#define FAULT 3u
-#define REMOTE 8u
-#define CLOCK 10u
-#define DATA 11u
-#define ENABLE 12u
-
-#else
-
-/* Arduino Uno to Pico Adapter */
-#define RSEL0 26u
-#define RSEL1 27u
-#define RSEL2 28u
-#define ANTSEL0 14u
-#define ANTSEL1 15u
-#define STROBE 22u
+/* LCU Control board v5 */
+#define RSEL0 26u   // 13u
+#define RSEL1 27u   // 12u
+#define RSEL2 28u   // 11u
+#define ANTSEL0 14u // 15u
+#define ANTSEL1 15u // 14u
+#define STROBE 22u  // 7u
 #define FAULT 8u
 #define REMOTE 9u
 #define CLOCK 3u
 #define DATA 2u
 #define ENABLE 6u
-
-#endif
 
 // Create LCD display
 Waveshare_LCD1602 lcd(16, 2);
@@ -512,15 +493,17 @@ static uint16_t parseFrequency10k(String input)
 
 /*
  * Initialize the PIO module for 16 bit serial streaming.
- * CLOCK and STROBE (both idle high) are driven by the PIO program itself
- * (shift16.pio) via its "set"/side-set pins, so timing for the ~1.9us/1.25us
- * strobe pulse is cycle-exact and independent of ARM-core interrupt jitter.
+ * CLOCK and STROBE are driven by the PIO program itself (shift16.pio) via its
+ * "set"/side-set pins, so timing for the ~1.9us/1.25us strobe pulse is
+ * cycle-exact and independent of ARM-core interrupt jitter. IC2a (74HC540) is
+ * an inverting buffer between these pins and the LCU, so shift16.pio drives
+ * CLOCK/STROBE idle-low here to present idle-high at the LCU.
  */
 static void shift16Init()
 {
-  // Idle-high before handing pins to the PIO, so there is no glitch on enable.
-  gpio_put(CLOCK, 1);
-  gpio_put(STROBE, 1);
+  // Idle-low before handing pins to the PIO, so there is no glitch on enable.
+  gpio_put(CLOCK, 0);
+  gpio_put(STROBE, 0);
 
   uint offset = pio_add_program(pioShift16, &shift16_program);
   pio_sm_config c = shift16_program_get_default_config(offset);
@@ -560,7 +543,9 @@ static void shift16Init()
 static void send16(uint16_t freq)
 {
   gpio_put(ENABLE, 0);
-  pio_sm_put_blocking(pioShift16, smShift16, freq);
+  // Bits pass through IC2a's inverting buffer on the way to the LCU, so invert here
+  // to compensate; the LCU receives the un-inverted freq word.
+  pio_sm_put_blocking(pioShift16, smShift16, (uint16_t)~freq);
   while (!pio_sm_is_tx_fifo_empty(pioShift16, smShift16))
     tight_loop_contents();
 }
