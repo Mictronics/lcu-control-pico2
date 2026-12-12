@@ -18,11 +18,13 @@ pio device monitor             # serial monitor
 pio check                      # static analysis (if configured)
 ```
 
-There is no automated test suite (`test/` is the empty PlatformIO placeholder directory). Verification is done by flashing and exercising SCPI commands over the RS485/UART0 link, e.g.:
+There are no unit tests. Verification is done by flashing and exercising SCPI commands over the RS485/UART0 link, e.g.:
 
 ```bash
 echo "*IDN?" > /dev/ttyUSB0
 ```
+
+`test/e2e/` holds the Manchester end-to-end test: a second Pico (`pio run -e capture`, `test/e2e/capture/`) samples DATA at 16 MHz and streams it over USB to `test/e2e/e2e_manchester.py`, which sends `SOUR:FREQ:CW` to the DUT and decodes/compares both frames (`--selftest` checks the decoder offline). Feed it from DATA_A (non-inverted, two IC2a buffers) via a 5V→3.3V divider; DATA_B is inverted (`--invert`). BCD/CLOCK capture is not covered yet.
 
 Debugging uses a J-Link probe (`debug_tool = custom`, see `platformio.ini` for the OpenOCD/gdb init sequence and SVD path).
 
@@ -43,13 +45,13 @@ The firmware currently supports two separate PIO-driven output paths for transmi
 - **Manchester (`manchester40.pio` / `pio0`, state machine `smManchester`)**: `ManchesterEncodeFrequency()` packs a 20-bit sync+frequency+parity word (weighted in MHz, see comment above the function) into a 5-byte buffer, sent as two identical back-to-back frames via `sendManchesterBurst()`.
 - **16-bit shift-out (`shift16.pio` / `pio1`, state machine `smShift16`)**: implements the ARC 231 antenna tune interface (CE 1207 Appendix 3): `send16()` pushes a raw 16-bit word (`frequency10k`, or a BCD/exception-coded word from `bcdEncodeFrequency()`, weighted per that document's Table 3.1) that PIO1 clocks out LSB-first on DATA/CLOCK at 1.0 MHz, CLOCK idling high. STROBE (active low, idling high) is generated entirely inside the PIO program via a side-set pin with cycle-counted delays — not an ARM-core ISR — so its ~1.9us pre-delay and ~1.25us pulse width are deterministic and unaffected by other interrupts.
 
-Which path is active is selected by `#define FREQ_ENCODING_MANCHESTER` near the top of `src/main.cpp` (default `1`), which guards both the `setup()` init call and the `SetFrequency()` encode/send call — flip it to `0` to build for shift16 instead of hand-toggling comments. This is mid-migration code (see git log: RS485/16-bit framing is being introduced to replace the Manchester scheme).
+Which path is active is selected by `#define FREQ_ENCODING_MANCHESTER` near the top of `src/main.cpp` (default `1`), which guards both the `setup()` init call and the `SetFrequency()` encode/send call — flip it to `0` to build for shift16 instead of hand-toggling comments. Manchester is the primary encoding; shift16 is deliberately kept as a ready fallback in case it is needed later, so don't remove it as dead code.
 
 **Gotcha:** `sendManchesterBurst()`/`send16()` end with a spin-wait on `pio_sm_is_tx_fifo_empty()`. If the corresponding state machine was never `pio_sm_set_enabled()`'d (e.g. calling `send16()` while `shift16Init()` wasn't run), this hangs forever. Since `watchdog_update()` only runs inside `loop()`, a hang anywhere in `setup()` shows up as the board watchdog-resetting every ~5s, not an obvious crash.
 
 ### Pin mapping and board variant
 
-Pin definitions in `src/main.cpp` are behind an `#if 0 / #else` block: the disabled branch is "LCU Control board v4" pins, the active branch (`#else`) is the "Arduino Uno to Wiznet Adapter" pinout. Flip the `#if 0` to `#if 1` to build for the v4 board. `RSEL0-2`/`ANTSEL0-1` are read as tristated inputs with external pull-ups in the Logic Converter Unit hardware — `pinLow()`/`pinTristate()` drive selection by toggling direction, not output level (open-drain style signaling), matching the antenna/radio truth tables in `SetAntenna()`/`SetRadio()` and their inverse readers `ReadAntennaSelection()`/`ReadRadioSelection()`.
+Only hardware v5 (RS485 interface) is supported; the pin `#define` block in `src/main.cpp` holds its GPIOs. The older v4/Uno-adapter variants are gone. `RSEL0-2`/`ANTSEL0-1` are read as tristated inputs with external pull-ups in the Logic Converter Unit hardware — `pinLow()`/`pinTristate()` drive selection by toggling direction, not output level (open-drain style signaling), matching the antenna/radio truth tables in `SetAntenna()`/`SetRadio()` and their inverse readers `ReadAntennaSelection()`/`ReadRadioSelection()`.
 
 ### SCPI command dispatch
 
