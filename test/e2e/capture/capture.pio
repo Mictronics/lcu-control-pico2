@@ -1,0 +1,8 @@
+.program capture
+
+; Wait for the line to idle low, then trigger on the first rising edge.
+    wait 0 pin 0
+    wait 1 pin 0
+.wrap_target
+    in pins, 1      ; autopush every 32 samples
+.wrap
