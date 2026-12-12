@@ -48,20 +48,13 @@
 #define CR 13
 #define LF 10
 
-/*
- * WARNING: RSEL0-2/ANTSEL0-1 wire directly to the LCU's CE 1207 select lines, which idle
- * pulled high to +5V by the LCU (CE 1207 SS3.1.6/3.1.7) with no series resistor, divider, or
- * level shifter in between. That exceeds the RP2040's ~3.8V (IOVDD+0.5V) absolute max input
- * rating whenever an LCU is connected — a hardware-level fix (not firmware) is needed before
- * this is safe.
- */
 /* LCU Control board v5 */
-#define RSEL0 26u   // 13u
-#define RSEL1 27u   // 12u
-#define RSEL2 28u   // 11u
-#define ANTSEL0 14u // 15u
-#define ANTSEL1 15u // 14u
-#define STROBE 22u  // 7u
+#define RSEL0 13u
+#define RSEL1 12u
+#define RSEL2 11u
+#define ANTSEL0 15u
+#define ANTSEL1 14u
+#define STROBE 7u
 #define FAULT 8u
 #define REMOTE 9u
 #define CLOCK 3u
