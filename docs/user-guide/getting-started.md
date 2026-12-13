@@ -13,6 +13,8 @@ This takes you from a connected unit to a tuned frequency.
 
 The unit runs from its internal 6S lithium-ion battery. An external 24 to 32 V DC supply also powers it and charges the battery.
 
+⚠️ The external supply must deliver **at least 3 A** and should cope with higher peak currents, which occur when the openUPS changes charging modes.
+
 External supply socket, 3-pin Neutrik connector:
 
 | Pin | Signal |
