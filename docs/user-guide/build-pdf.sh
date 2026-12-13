@@ -93,9 +93,14 @@ end
 
 function CodeBlock(el) return boxed("codebox", { el }) end
 
+function Image(el)
+  el.attributes.width = "60%"
+  return el
+end
+
 return {
   { BlockQuote = BlockQuote },
-  { Str = Str, Table = Table, CodeBlock = CodeBlock },
+  { Str = Str, Table = Table, CodeBlock = CodeBlock, Image = Image },
 }
 LUA
 

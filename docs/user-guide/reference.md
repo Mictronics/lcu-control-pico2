@@ -65,22 +65,23 @@ Only the most recent error is kept.
 
 ## Display
 
-```text
-   A0  R0  Ready
-02   95% C 12.4V
-```
+![Display in Ready while charging](images/lcd-charging.png)
 
 | Field | Meaning |
 |---|---|
+| `F!` | Fault signal from the LCU, hidden when there is no fault |
 | `A0` | Antenna |
 | `R0` | Radio |
 | `Ready` / `Run` | Standby / tuning mode |
-| `02` | Battery charge cycles |
+| `00` | Battery charge cycles |
 | `95%` | Battery charge |
 | `C` | Shown while the battery is charging |
-| `12.4V` | Battery voltage |
+| `24.6V` | Battery voltage |
 
 - `A` and `R` follow your commands. In `Ready` they also follow the switches; in `Run` a switch change shows after `ABOR`.
+- `F!` also appears with no LCU connected. It only changes in `Ready`.
 - The battery line is updated once a minute, and only in `Ready`.
 
-> 📸 *Placeholder: close-up of the display while charging.*
+With a fault signal from the LCU:
+
+![Display with the fault indicator](images/lcd-fault.png)

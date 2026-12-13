@@ -379,16 +379,19 @@ Responses:
 LCD display format:
 
 ```text
-Ax  Rx  Status
+F! Ax  Rx  Status
 ```
 
 | Field   | Meaning                  |
 | ------- | ------------------------ |
+| `F!`    | LCU fault, else blank    |
 | `Ax`    | Selected antenna type    |
 | `Rx`    | Selected radio type      |
 | `Status`| Status indicator         |
 
 The status field shows either _Ready_ or _Run_ depending on device status. See _INIT_ and _ABORT_ SCPI commands.
+
+The `F!` fault indicator is updated only while the device is in ready mode.
 
 ### Second Line: Battery Monitoring
 
@@ -405,7 +408,7 @@ Cycles  RSOC% C VV.V
 Example:
 
 ```text
-02  95% C 12.4V
+02   95% C 24.6V
 ```
 
 | Field   | Meaning                  |

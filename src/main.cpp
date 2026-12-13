@@ -71,6 +71,7 @@ SCPI_Parser instrument;
 
 bool opc = true;
 bool running = false;
+bool fault = false;
 uint8_t antenna = 0;
 uint8_t radio = 0;
 uint16_t frequency10k = 0;
@@ -1117,6 +1118,14 @@ void loop()
       antenna = newAntenna;
       radio = newRadio;
       GetAntennaRadioStatus();
+    }
+
+    bool newFault = digitalReadFast(FAULT); // high = fault
+    if (newFault != fault)
+    {
+      fault = newFault;
+      lcd.setCursor(0, 0);
+      lcd.send_string(fault ? "F!" : "  ");
     }
   }
 

@@ -43,6 +43,9 @@ Connect A to A, B to B and GND to GND.
 The examples use Linux and assume the adapter is `/dev/ttyUSB0`.
 
 1. Power the unit. The display shows `Ready` in the top right corner and the battery values below.
+
+   ![Display in Ready](images/lcd-ready.png)
+
 2. Set up the serial port, then keep a second terminal open to see the replies:
 
    ```bash
@@ -58,6 +61,8 @@ The examples use Linux and assume the adapter is `/dev/ttyUSB0`.
 
    The reply is `Mictronics,LCU-Control-Pico-RS485,0001,1.0`.
 4. Enter tuning mode. The display changes to `Run`.
+
+   ![Display in Run](images/lcd-run.png)
 
    ```bash
    echo "INIT" > /dev/ttyUSB0
@@ -80,8 +85,6 @@ The examples use Linux and assume the adapter is `/dev/ttyUSB0`.
    ```bash
    echo "ABOR" > /dev/ttyUSB0
    ```
-
-> 📸 *Placeholder: photo of the display in the Ready state.*
 
 ## Things to know
 
