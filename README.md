@@ -1,4 +1,4 @@
-# LCU Control Pico2
+# LCU Control Pico
 
 SCPI-controlled RS485 LCU controller based on Raspberry Pico (RP2040) with Manchester-encoded serial frequency output, antenna switching, openUPS battery monitoring, and LCD status display.
 
