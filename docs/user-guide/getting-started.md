@@ -13,7 +13,13 @@ This takes you from a connected unit to a tuned frequency.
 
 The unit runs from its internal 6S lithium-ion battery. An external 24 to 32 V DC supply also powers it and charges the battery.
 
-> ⚠️ *To confirm: connector for the external supply.*
+External supply socket, 3-pin Neutrik connector:
+
+| Pin | Signal |
+|---|---|
+| 1 | 24 to 32 V DC |
+| 2 | Ground |
+| 3 | not connected |
 
 ## RS485 socket
 
