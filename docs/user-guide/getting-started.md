@@ -1,0 +1,86 @@
+# Tune your first frequency
+
+This takes you from a connected unit to a tuned frequency.
+
+## Before you start
+
+- The unit is wired to the LCU.
+- Your computer is connected to the unit's RS485 line via Waveshare USB-to-RS485 or any other RS485 interface.
+- All antenna and radio switches on the unit are off, if you want to select by command.
+- A terminal program or script that can use **115200 baud** and end each line with a **line feed only** (LF, not CR+LF).
+
+## Power
+
+The unit runs from its internal 6S lithium-ion battery. An external 24 to 32 V DC supply also powers it and charges the battery.
+
+> ⚠️ *To confirm: connector for the external supply.*
+
+## RS485 socket
+
+4-pin Neutrik connector:
+
+| Pin | Signal |
+|---|---|
+| 1 | not connected |
+| 2 | A |
+| 3 | B |
+| 4 | GND |
+
+Connect A to A, B to B and GND to GND.
+
+> 📸 *Placeholder: photo of the unit with the power and RS485 connectors labelled.*
+
+## Steps
+
+The examples use Linux and assume the adapter is `/dev/ttyUSB0`.
+
+1. Power the unit. The display shows `Ready` in the top right corner and the battery values below.
+2. Set up the serial port, then keep a second terminal open to see the replies:
+
+   ```bash
+   stty -F /dev/ttyUSB0 115200 raw -echo
+   cat /dev/ttyUSB0
+   ```
+
+3. Check the link:
+
+   ```bash
+   echo "*IDN?" > /dev/ttyUSB0
+   ```
+
+   The reply is `Mictronics,LCU-Control-Pico-RS485,0001,1.0`.
+4. Enter tuning mode. The display changes to `Run`.
+
+   ```bash
+   echo "INIT" > /dev/ttyUSB0
+   ```
+
+5. Send a frequency:
+
+   ```bash
+   echo "SOUR:FREQ:CW 145.5 MHz" > /dev/ttyUSB0
+   ```
+
+6. Check it. `SOUR:FREQ?` replies `145500000` (always in Hz).
+
+   ```bash
+   echo "SOUR:FREQ?" > /dev/ttyUSB0
+   ```
+
+7. Leave tuning mode when you have finished. The display returns to `Ready`.
+
+   ```bash
+   echo "ABOR" > /dev/ttyUSB0
+   ```
+
+> 📸 *Placeholder: photo of the display in the Ready state.*
+
+## Things to know
+
+- A command that sets something sends no reply. Use `SYST:ERR?` to check that it was accepted.
+- `SOUR:FREQ?` returns the last value the unit sent. It does not confirm that the LCU received it.
+
+## Related
+
+- [Commands and display](reference.md)
+- [Troubleshooting](troubleshooting.md)
