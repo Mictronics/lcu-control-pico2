@@ -81,7 +81,7 @@ echo "*IDN?" > /dev/ttyUSB0
 Response:
 
 ```text
-Mictronics,LCU-Control,0001,1.0
+Mictronics,LCU-Control-Pico-RS485,0001,1.0
 ```
 
 ---
@@ -224,7 +224,7 @@ echo "ABOR" > /dev/ttyUSB0
 #### Set Frequency in Hz
 
 ```bash
-echo "SOUR:FREQ:CW 31458000" > /dev/ttyUSB0
+echo "SOUR:FREQ:CW 31458000 Hz" > /dev/ttyUSB0
 ```
 
 #### Set Frequency in MHz
@@ -321,7 +321,7 @@ Supported radios numbers:
 | 3     | Radio 3   |
 | 4     | Radio 4   |
 | 5     | Radio 5   |
-| 6     | Default 6 |
+| 6     | Radio 6   |
 | 7     | Radio 7   |
 
 Example:
@@ -362,15 +362,13 @@ echo "SYST:ERR?" > /dev/ttyUSB0
 
 Responses:
 
-| Code | Description           |
-| ---- | --------------------- |
-| 0    | No error              |
-| -113 | Unknown command       |
-| -310 | Communication timeout |
-| -350 | Buffer overflow       |
-| -109 | Invalid parameter     |
-| -221 | Command illegal       |
-| -222 | Out of range          |
+| Code | Description                                                              |
+| ---- | ------------------------------------------------------------------------ |
+| 0    | No error                                                                 |
+| 1    | Unknown command                                                          |
+| 2    | Communication timeout                                                    |
+| 3    | Buffer overflow                                                          |
+| 4    | Invalid parameter (also: frequency command while not in tuning mode)     |
 
 ---
 
@@ -401,7 +399,7 @@ Battery statistics are read periodically every 60 seconds from the openUPS2 via 
 LCD display format:
 
 ```text
-Cycles  RSOC% C VV.VV
+Cycles  RSOC% C VV.V
 ```
 
 Example:
@@ -445,18 +443,17 @@ If the firmware hangs:
 - Commands are newline terminated.
 - SCPI parser is case-insensitive.
 - Frequency changes are transmitted immediately over differential serial bus.
-- LAN configuration settings persist across reboot.
 - Frequency output transmission is interrupt-safe.
-- When adding more SCPI commands the library's token and command array size needs to be increased.
+- The SCPI library allows 30 commands and tokens by default; raise the limits when exceeding that.
 
 ## openUPS Configuration
 
-The default openUPS configuration is located in file `openUPS.cfg`.
+The default openUPS configuration is located in file `openUPS/openUPS.cfg`.
 
 Update the configuration under Linux using the [openUPS tool](https://github.com/mini-box/ups.git):
 
 ```bash
-sudo ./openups -t openups -i openUPS.cfg
+sudo ./openups -t openups -i openUPS/openUPS.cfg
 ```
 
 ---
