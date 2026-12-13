@@ -80,6 +80,10 @@ static PIO pioShift16 = pio1;
 static uint smManchester = 0;
 static uint smShift16 = 0;
 
+static uint8_t ReadAntennaSelection();
+static uint8_t ReadRadioSelection();
+static void GetAntennaRadioStatus();
+
 static inline void pinLow(uint pin)
 {
   digitalWrite(pin, LOW);
@@ -286,6 +290,10 @@ static void SetAntenna(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
     pinLow(ANTSEL1);
     break;
   }
+
+  delayMicroseconds(10); // released lines rise through pull-ups only
+  antenna = ReadAntennaSelection(); // panel switches share the lines
+  GetAntennaRadioStatus();
 }
 
 /*
@@ -355,6 +363,10 @@ static void SetRadio(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
     pinLow(RSEL2);
     break;
   }
+
+  delayMicroseconds(10); // released lines rise through pull-ups only
+  radio = ReadRadioSelection(); // panel switches share the lines
+  GetAntennaRadioStatus();
 }
 
 /*
@@ -362,7 +374,7 @@ static void SetRadio(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
  */
 static void GetFault(SCPI_C cmd, SCPI_Parameters para, Stream &interface)
 {
-  interface.println(digitalReadFast(FAULT) > 0);
+  interface.println(digitalReadFast(FAULT) > 0); // LCU holds the line low while there is no fault
 }
 
 /*

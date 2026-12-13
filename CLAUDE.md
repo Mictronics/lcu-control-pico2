@@ -25,7 +25,7 @@ There are no unit tests. Verification is done by flashing and exercising SCPI co
 stty -F /dev/ttyUSB0 115200 raw && echo "*IDN?" > /dev/ttyUSB0
 ```
 
-`test/e2e/` holds the Manchester end-to-end test: a second Pico (`pio run -e capture`, `test/e2e/capture/`) samples DATA at 16 MHz and streams it over USB to `test/e2e/e2e_manchester.py`, which sends `SOUR:FREQ:CW` to the DUT and decodes/compares both frames (`--selftest` checks the decoder offline). Feed it from DATA_A (non-inverted, two IC2a buffers) via a 5V→3.3V divider; DATA_B is inverted (`--invert`). BCD/CLOCK capture is not covered yet.
+`test/e2e/` holds the Manchester end-to-end test: a second Pico (`pio run -e capture`, `test/e2e/capture/`) samples DATA at 16 MHz and streams it over USB to `test/e2e/e2e_manchester.py`, which sends `SOUR:FREQ:CW` to the DUT and decodes/compares both frames (`--selftest` checks the decoder offline). Feed it from DATA_A (non-inverted, two IC2a buffers) via a 5V→3.3V level shifter (BSS138); DATA_B is inverted (`--invert`). BCD/CLOCK capture is not covered yet.
 
 Debugging: `debug_tool = custom`, gdb attaches to a server on `localhost:3333` (see `platformio.ini` for the init sequence and SVD path).
 
@@ -50,7 +50,7 @@ Which path is active is selected by `#define FREQ_ENCODING_MANCHESTER` near the 
 
 ### Pin mapping and board variant
 
-Only hardware v5 (RS485 interface) is supported; the pin `#define` block in `src/main.cpp` holds its GPIOs. The older v4/Uno-adapter variants are gone. `RSEL0-2`/`ANTSEL0-1` are released as `INPUT_PULLUP` inputs (the Logic Converter Unit has its own pull-ups; the internal one keeps them high with no LCU attached) — `pinLow()`/`pinTristate()` drive selection by toggling direction, not output level (open-drain style signaling), matching the antenna/radio truth tables in `SetAntenna()`/`SetRadio()` and their inverse readers `ReadAntennaSelection()`/`ReadRadioSelection()`.
+Only hardware v5 (RS485 interface) is supported; the pin `#define` block in `src/main.cpp` holds its GPIOs. The older v4/Uno-adapter variants are gone. `RSEL0-2`/`ANTSEL0-1` are released as `INPUT_PULLUP` inputs (the Logic Converter Unit has its own pull-ups; the internal one keeps them high with no LCU attached) — `pinLow()`/`pinTristate()` drive selection by toggling direction, not output level (open-drain style signaling), matching the antenna/radio truth tables in `SetAntenna()`/`SetRadio()` and their inverse readers `ReadAntennaSelection()`/`ReadRadioSelection()`. Front-panel switches share these lines and can only add low levels, so the setters read the pins back. FAULT is open collector: the LCU pulls it low for no fault, high means fault (pull-up in hardware).
 
 ### SCPI command dispatch
 
