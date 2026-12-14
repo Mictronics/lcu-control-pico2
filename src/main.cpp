@@ -986,9 +986,9 @@ static uint8_t ReadAntennaSelection()
   if (!sel0 && !sel1)
     return 4;
   if (!sel0 && sel1)
-    return 3;
-  if (sel0 && !sel1)
     return 2;
+  if (sel0 && !sel1)
+    return 3;
 
   return (antenna <= 1) ? antenna : 1;
 }
