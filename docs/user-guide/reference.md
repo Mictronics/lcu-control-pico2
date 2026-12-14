@@ -47,9 +47,11 @@
 
 ## Switches on the unit
 
-The unit has three radio select and two antenna select switches. They use the same lines to the LCU as the commands, and they take priority: a command cannot undo what a switch has set.
+The unit has three radio select and two antenna select switches. They use the same lines to the LCU as the commands, and they take priority: a command cannot undo what a switch has set. A switch is on in the position marked **Closed**.
 
-⚠️ With a switch on, a command can **add to it** and give a third selection. For remote control, set all switches off. `SOUR:ANT?` and `SOUR:RADIO?` reply with what is actually selected.
+![Antenna switches 0 and 1 on the left, radio switches 0, 1 and 2 on the right](images/antenna-radio-select.jpg)
+
+⚠️ With a switch closed, a command can **add to it** and give a third selection. For remote control, set all switches open. `SOUR:ANT?` and `SOUR:RADIO?` reply with what is actually selected.
 
 ## Error replies
 

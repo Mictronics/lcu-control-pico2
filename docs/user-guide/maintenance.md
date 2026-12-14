@@ -12,6 +12,8 @@ For people who install firmware or work on the hardware. Operators start at [Get
 ### Steps
 
 1. Open the case and connect the Pico to your computer. If it is not detected, hold **BOOTSEL** while plugging it in.
+
+   ![Open unit with the Pico's USB socket and BOOTSEL button circled](images/usb-bootsel.jpg)
 2. In the project folder, run `pio run -t upload`.
 3. Wait for `SUCCESS`, then check `*IDN?` over RS485.
 
@@ -59,8 +61,6 @@ sudo ./openups -t openups -i openUPS/openUPS.cfg
 | GP15, GP14 | Antenna select 0, 1 |
 
 This matches LCU Control board v5 only.
-
-> 📸 *Placeholder: board photo with the connectors and the BOOTSEL button marked.*
 
 ## Check the frequency signal
 

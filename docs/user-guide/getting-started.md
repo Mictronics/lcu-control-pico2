@@ -6,12 +6,14 @@ This takes you from a connected unit to a tuned frequency.
 
 - The unit is wired to the LCU.
 - Your computer is connected to the unit's RS485 line via Waveshare USB-to-RS485 or any other RS485 interface.
-- All antenna and radio switches on the unit are off, if you want to select by command.
+- All antenna and radio switches on the unit are open (not in the **Closed** position), if you want to select by command.
 - A terminal program or script that can use **115200 baud** and end each line with a **line feed only** (LF, not CR+LF).
 
 ## Power
 
-The unit runs from its internal 6S lithium-ion battery. An external 24 to 32 V DC supply also powers it and charges the battery.
+The unit runs from its internal 6S lithium-ion battery. An external 18 to 32 V DC supply also powers it. Charging the battery needs 22 to 32 V.
+
+Press the power button for more than 3 seconds to switch the unit on or off. Without an external supply, the unit switches itself off after 3 hours.
 
 ⚠️ The external supply must deliver **at least 3 A** and should cope with higher peak currents, which occur when the openUPS changes charging modes.
 
@@ -19,7 +21,7 @@ External supply socket, 3-pin Neutrik connector:
 
 | Pin | Signal |
 |---|---|
-| 1 | 24 to 32 V DC |
+| 1 | 18 to 32 V DC |
 | 2 | Ground |
 | 3 | not connected |
 
@@ -36,13 +38,13 @@ External supply socket, 3-pin Neutrik connector:
 
 Connect A to A, B to B and GND to GND.
 
-> 📸 *Placeholder: photo of the unit with the power and RS485 connectors labelled.*
+![Power button above the two connectors: power supply on the left, RS485 on the right](images/power-remote-connector.jpg)
 
 ## Steps
 
 The examples use Linux and assume the adapter is `/dev/ttyUSB0`.
 
-1. Power the unit. The display shows `Ready` in the top right corner and the battery values below.
+1. Switch the unit on. The display shows `Ready` in the top right corner and the battery values below.
 
    ![Display in Ready](images/lcd-ready.png)
 
