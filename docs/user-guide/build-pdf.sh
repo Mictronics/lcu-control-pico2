@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds one PDF from the articles linked in index.md, in that order.
 # Requires pandoc (3.x) and XeLaTeX with tcolorbox, titlesec and fancyhdr:
-#   sudo apt install pandoc texlive-xetex texlive-latex-extra fonts-dejavu
+#   sudo apt install pandoc texlive-xetex texlive-latex-extra fonts-dejavu poppler-utils
 # Usage: build-pdf.sh [output.pdf]   (default: docs/user-guide/LCU-Control-User-Guide.pdf)
 set -euo pipefail
 
@@ -9,7 +9,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUTPUT="$(realpath -m "${1:-$SCRIPT_DIR/LCU-Control-User-Guide.pdf}")"
 mkdir -p "$(dirname "$OUTPUT")"
 
-for cmd in pandoc xelatex python3; do
+for cmd in pandoc xelatex python3 pdfunite; do
   command -v "$cmd" >/dev/null 2>&1 || {
     echo "Missing dependency: $cmd" >&2
     exit 1
@@ -160,5 +160,10 @@ pandoc "$WORK_DIR/combined.md" \
   -M author="Michael Wolf, Mictronics" \
   -M date="$(date +%d.%m.%Y)" \
   -M keywords="LCU Control, RS485, SCPI, User Guide"
+
+# Append the schematic and PCB drawings (pdfunite is part of poppler-utils).
+pdfunite "$OUTPUT" "$SCRIPT_DIR/images/lcu-control-v5-schematic.pdf" \
+  "$SCRIPT_DIR/images/lcu-control-v5-pcb.pdf" "$WORK_DIR/merged.pdf"
+mv "$WORK_DIR/merged.pdf" "$OUTPUT"
 
 echo "Built $OUTPUT"

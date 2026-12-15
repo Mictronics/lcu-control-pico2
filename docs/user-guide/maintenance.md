@@ -79,3 +79,5 @@ A second Pico can record the DATA signal and compare it with what was sent. This
 4. The last line reports how many frequencies passed.
 
 The script needs the Python package `pyserial`. Use `--invert` if you connect DATA_B.
+
+## Schematic and PCB components
